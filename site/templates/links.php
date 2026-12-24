@@ -4,6 +4,7 @@
   'showBreadcrumb' => true,
 
   'primary' => function() use ($page) { ?>
+    <h1><?= $page->title()->html() ?></h1>
     <div class="links-intro">
       <?= $page->introText()->kirbytext() ?>
     </div>

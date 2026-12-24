@@ -34,7 +34,19 @@ $artJsVersion = file_exists($artJsPath) ? filemtime($artJsPath) : '1';
 $artJsUrl = url('assets/js/snippets/procedural-art.js') . '?v=' . $artJsVersion;
 ?>
 
-<div class="art-container" data-section="<?= esc($sectionSlug, 'attr') ?>" data-seed="<?= esc($seed, 'attr') ?>">
+<?php
+/**
+ * aria-hidden because the art is purely decorative: generated geometry
+ * seeded from the page, carrying no information. Without it the canvas
+ * appears in the accessibility tree as an unnamed "Canvas" node, which is
+ * noise for screen reader users and a WCAG 1.1.1 problem (non-text content
+ * with no text alternative and no decorative marking).
+ *
+ * Applied to the container rather than the canvas so the whole decorative
+ * block is excluded in one place.
+ */
+?>
+<div class="art-container" data-section="<?= esc($sectionSlug, 'attr') ?>" data-seed="<?= esc($seed, 'attr') ?>" aria-hidden="true">
   <canvas id="art-canvas"></canvas>
 </div>
 

@@ -45,11 +45,46 @@ $layoutClass = $layoutClass ?? '';
     <?php endif ?>
   </div>
 
-  <?php if ($secondary): ?>
-  <aside class="col-secondary">
-    <?php if (is_callable($secondary)): ?>
-      <?php $secondary() ?>
-    <?php endif ?>
-  </aside>
+  <?php if ($secondary):
+    // Render the secondary column to a buffer first, so we can tell whether
+    // it actually produced content.
+    //
+    // WHY: <aside> is a `complementary` landmark. default.php passes a
+    // 'secondary' closure whose entire body is an HTML comment, purely to
+    // hold the grid column open -- which put an empty, unnamed
+    // `complementary` landmark in the accessibility tree on /privacy. Empty
+    // landmarks are noise for anyone navigating by landmark (WCAG 1.3.1).
+    //
+    // A <div> occupies the same grid cell with no landmark semantics, so the
+    // layout is identical either way.
+    //
+    // "Content" here means content ASSISTIVE TECH CAN SEE. Stripped before
+    // the test: HTML comments (default.php's spacer), <script> tags, and any
+    // aria-hidden subtree -- on /posts and /projects the only thing in this
+    // column is the aria-hidden decorative canvas plus its script tag, which
+    // is an empty landmark as far as a screen reader is concerned even
+    // though the markup is not empty.
+    ob_start();
+    if (is_callable($secondary)) {
+        $secondary();
+    }
+    $secondaryHtml = ob_get_clean();
+
+    $visible = $secondaryHtml;
+    $visible = preg_replace('/<!--.*?-->/s', '', $visible);
+    $visible = preg_replace('/<script\b[^>]*>.*?<\/script>/is', '', $visible);
+    // Drop whole elements marked aria-hidden="true" (non-nested is enough
+    // here; the decorative art container has no aria-hidden descendants).
+    $visible = preg_replace('/<(\w+)\b[^>]*aria-hidden\s*=\s*"true"[^>]*>.*?<\/\1>/is', '', $visible);
+    // Self-closing / void elements carrying aria-hidden.
+    $visible = preg_replace('/<\w+\b[^>]*aria-hidden\s*=\s*"true"[^>]*\/?>/is', '', $visible);
+
+    $secondaryHasContent = trim(strip_tags($visible)) !== ''
+        || preg_match('/<img\b/i', $visible) === 1;
+    $secondaryTag = $secondaryHasContent ? 'aside' : 'div';
+  ?>
+  <<?= $secondaryTag ?> class="col-secondary">
+    <?= $secondaryHtml ?>
+  </<?= $secondaryTag ?>>
   <?php endif ?>
 </div>

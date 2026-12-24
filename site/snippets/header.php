@@ -102,9 +102,33 @@
             <ul>
                 <?php foreach ($site->children()->listed() as $item): ?>
                 <li>
+                    <?php
+                    /**
+                     * aria-current must be "page" on exactly ONE element.
+                     *
+                     * isOpen() is true for the current page AND its
+                     * ancestors, so on /posts/new-website this marked the
+                     * /posts nav link as aria-current="page" while the
+                     * breadcrumb marked the article itself -- two elements
+                     * claiming to be the current page, one of them wrong.
+                     * Verified by curl: two matches before, one after.
+                     *
+                     * "true" is the correct value for an ancestor: it means
+                     * "within the current context" rather than "is the
+                     * current page". The CSS matches both values so the
+                     * section highlight still shows on child pages.
+                     */
+                    if ($item->isActive()) {
+                        $current = 'aria-current="page"';
+                    } elseif ($item->isOpen()) {
+                        $current = 'aria-current="true"';
+                    } else {
+                        $current = '';
+                    }
+                    ?>
                     <a
                         href="<?= $item->url() ?>"
-                        <?= $item->isOpen() ? 'aria-current="page"' : '' ?>
+                        <?= $current ?>
                     >
                         <?= $item->title()->html() ?>
                     </a>

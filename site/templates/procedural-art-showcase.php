@@ -27,9 +27,16 @@
       <h2><?= $page->$titleField()->or($s['label'])->html() ?></h2>
       <?= $page->$bodyField()->kirbytext() ?>
     </div>
+    <?php
+    /* aria-hidden: decorative. Each sample already has a visible <h2> naming
+       its colour and a text description beside it, so the canvas adds no
+       information an AT user would otherwise miss -- it would only appear as
+       six unnamed "Canvas" nodes in the accessibility tree (WCAG 1.1.1). */
+    ?>
     <div class="art-showcase-canvas art-container"
          data-section="<?= esc($s['section'], 'attr') ?>"
-         data-seed="<?= esc($seed, 'attr') ?>">
+         data-seed="<?= esc($seed, 'attr') ?>"
+         aria-hidden="true">
       <canvas class="art-canvas"></canvas>
     </div>
   </section>
