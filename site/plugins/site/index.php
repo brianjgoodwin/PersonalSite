@@ -3,11 +3,9 @@
 /**
  * Site Plugin
  *
- * - Custom Panel Dashboard: Two-column layout with recent content sections
- * - Cache Invalidation: Automatically clears page cache on content changes
- *
- * Note: Cache invalidation currently flushes entire cache on any change.
- * Consider implementing selective invalidation for better performance on larger sites.
+ * - Custom site blueprint
+ * - Cache invalidation: flushes the rendered-page cache on any content change
+ * - Static security headers (see the 'route:after' hook for why they live here)
  */
 
 Kirby::plugin('brianjgoodwin/site', [
@@ -18,78 +16,48 @@ Kirby::plugin('brianjgoodwin/site', [
     ],
 
     // Cache Invalidation Hooks
-    'hooks' => [
-        // Clear cache when any page is updated
-        'page.update:after' => function ($newPage, $oldPage) {
-            try {
-                if ($cache = kirby()->cache('pages')) {
-                    $cache->flush();
-                }
-            } catch (Exception $e) {
-                error_log('Cache flush failed during page update: ' . $e->getMessage());
-            }
-        },
-
-        'page.create:after' => function ($page) {
-            try {
-                if ($cache = kirby()->cache('pages')) {
-                    $cache->flush();
-                }
-            } catch (Exception $e) {
-                error_log('Cache flush failed during page creation: ' . $e->getMessage());
-            }
-        },
-
-        'page.delete:after' => function ($page) {
-            try {
-                if ($cache = kirby()->cache('pages')) {
-                    $cache->flush();
-                }
-            } catch (Exception $e) {
-                error_log('Cache flush failed during page deletion: ' . $e->getMessage());
-            }
-        },
-
-        'page.changeStatus:after' => function ($newPage, $oldPage) {
-            try {
-                if ($cache = kirby()->cache('pages')) {
-                    $cache->flush();
-                }
-            } catch (Exception $e) {
-                error_log('Cache flush failed during status change: ' . $e->getMessage());
-            }
-        },
-
-        // Clear cache when files are uploaded/changed
-        'file.create:after' => function ($file) {
-            try {
-                if ($cache = kirby()->cache('pages')) {
-                    $cache->flush();
-                }
-            } catch (Exception $e) {
-                error_log('Cache flush failed during file creation: ' . $e->getMessage());
-            }
-        },
-
-        'file.update:after' => function ($newFile, $oldFile) {
-            try {
-                if ($cache = kirby()->cache('pages')) {
-                    $cache->flush();
-                }
-            } catch (Exception $e) {
-                error_log('Cache flush failed during file update: ' . $e->getMessage());
-            }
-        },
-
-        'file.delete:after' => function ($file) {
-            try {
-                if ($cache = kirby()->cache('pages')) {
-                    $cache->flush();
-                }
-            } catch (Exception $e) {
-                error_log('Cache flush failed during file deletion: ' . $e->getMessage());
-            }
-        },
+    //
+    // Every content change flushes the whole rendered-page cache. The site has
+    // about seven pages, so a full flush costs one rebuild per page on next
+    // visit -- cheaper than the bookkeeping selective invalidation would need
+    // (a post appears on /, /posts and its own URL, so "flush just that page"
+    // is wrong anyway).
+    //
+    // NOT a 'page.*:after' wildcard. That would also match 'page.render:after',
+    // which Kirby fires INSIDE the render closure in Page.php:987, immediately
+    // before writing the result to cache. Flushing there empties the cache on
+    // every uncached page view, so it would never hold more than one entry.
+    // Verified in kirby/src/Cms/Page.php, not assumed.
+    //
+    // The list below is every content-mutating event Kirby triggers, taken
+    // from the commit() calls in Cms/PageActions.php and Cms/FileActions.php.
+    // An earlier version named only four of the page events and three of the
+    // file ones, so renaming a page, changing its template or replacing a file
+    // left stale HTML served.
+    'hooks' => array_fill_keys([
+        'page.changeNum:after',
+        'page.changeSlug:after',
+        'page.changeStatus:after',
+        'page.changeTemplate:after',
+        'page.changeTitle:after',
+        'page.create:after',
+        'page.delete:after',
+        'page.duplicate:after',
+        'page.move:after',
+        'page.update:after',
+        'file.changeName:after',
+        'file.changeTemplate:after',
+        'file.create:after',
+        'file.delete:after',
+        'file.replace:after',
+        'file.update:after',
+    ], function () {
+        try {
+            kirby()->cache('pages')->flush();
+        } catch (Throwable $e) {
+            error_log('Page cache flush failed: ' . $e->getMessage());
+        }
+    }) + [
         /**
          * Static security headers.
          *
