@@ -25,6 +25,13 @@
     // Matches the CSS breakpoint exactly; if one changes, change both.
     const mobile = window.matchMedia('(max-width: 47.9375em)');
 
+    // Assigned for real once trapFocus is defined further down. syncHiddenState
+    // runs before that point on first load, so this must exist and be safe to
+    // call immediately -- a `const releaseTrap` declared below the first call
+    // throws ReferenceError on every desktop page load (temporal dead zone),
+    // which would kill the whole script. Tested both load orders.
+    let releaseTrap = () => {};
+
     const syncHiddenState = () => {
         if (mobile.matches) {
             // Only set the collapsed state if the menu is not already open.
@@ -36,6 +43,9 @@
             // Crossing to desktop while the mobile menu was open would leave
             // aria-expanded="true" on a button nobody can see.
             menuToggle.setAttribute('aria-expanded', 'false');
+            // The focus trap must come off too -- see releaseTrap() below,
+            // which is assigned after trapFocus exists.
+            releaseTrap();
         }
     };
 
@@ -67,6 +77,18 @@
             e.preventDefault();
         }
     };
+
+    // Now that trapFocus exists, give syncHiddenState a real teardown.
+    //
+    // WHY THIS MATTERS: opening the menu at mobile width and then widening the
+    // viewport (rotation, window resize, split view) used to leave the trap
+    // attached on desktop, where the menu is permanently visible and Escape is
+    // inert. The result was a genuine WCAG 2.1.2 keyboard trap -- Tab cycled
+    // the nav links forever and never reached <main> or the footer, with no
+    // way out at all. Found by an accessibility audit, reproduced, then fixed.
+    //
+    // removeEventListener is a no-op when the listener was never added.
+    releaseTrap = () => menu.removeEventListener('keydown', trapFocus);
 
     // Toggle menu open/closed
     const toggleMenu = (shouldOpen) => {
