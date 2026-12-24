@@ -175,6 +175,12 @@ a {
         animation-duration: 0.01ms !important;
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
+        /* Duration alone is not enough: .menu's close transition is
+           `visibility 0s 0.3s`, a zero-duration change with a DELAY. Zeroing
+           only the duration left visibility flipping 0.3s after the user
+           asked for no motion. */
+        transition-delay: 0s !important;
+        animation-delay: 0s !important;
         scroll-behavior: auto !important;
     }
 }
@@ -447,8 +453,16 @@ select:focus-visible {
    Shows active navigation with themed 3D effect
    ============================================ */
 
-/* Base style for active navigation items */
+/* Base style for active navigation items.
+
+   Matches BOTH aria-current values on nav links: "page" when the nav item
+   IS the current page, "true" when it is an ancestor section (e.g. the
+   Posts link while on /posts/new-website). Only one element per page may
+   claim "page", so ancestors use "true" -- see header.php. Both get the
+   same highlight, because visually they mean the same thing: this is the
+   section you are in. */
 .menu a[aria-current="page"],
+.menu a[aria-current="true"],
 .logo[aria-current="page"] {
     display: inline-block;
     position: relative;
@@ -482,13 +496,15 @@ html:has([data-section="links"])    { --color-section: var(--color-links); }
 
 /* Theme color stripe on the active nav item */
 .logo[aria-current="page"],
-.menu a[aria-current="page"] {
+.menu a[aria-current="page"],
+.menu a[aria-current="true"] {
     border-right-color: var(--color-section);
 }
 
 /* Focus indicator for active navigation - white outline with black stroke */
 /* Works on both black background and colored parallellogram behind it */
 .menu a[aria-current="page"]:focus-visible,
+.menu a[aria-current="true"]:focus-visible,
 .logo[aria-current="page"]:focus-visible {
     outline: 2px solid #fff;
     outline-offset: 2px;
@@ -591,6 +607,20 @@ nav[aria-label="breadcrumb"] span[aria-current="page"] {
         /* Remove all padding and margins - header provides edge spacing */
         padding: 0;
         margin: 0;
+
+        /* "brianjgoodwin.net" is one unbreakable word. At a 200% browser font
+           preference it is ~400px wide on its own, and the header is a flex
+           row holding it beside a fixed 44px toggle. A flex item defaults to
+           min-width:auto, so it refuses to shrink below its content and the
+           page scrolls sideways -- measured at 483px wide in a 320px
+           viewport, a WCAG 1.4.4 / 1.4.10 failure.
+
+           min-width:0 lets it shrink; overflow-wrap:anywhere lets the word
+           itself break rather than overflow. Both are needed: the first alone
+           just clips. Only reachable at a large font preference, so the
+           normal-size rendering is unaffected. */
+        min-width: 0;
+        overflow-wrap: anywhere;
     }
 
     .menu {
@@ -663,7 +693,16 @@ nav[aria-label="breadcrumb"] span[aria-current="page"] {
 
     /* Show menu when expanded */
     .menu[aria-hidden="false"] {
-        max-height: 400px; /* Large enough for all menu items */
+        /* Relative, not a fixed 400px. The cap has to clear the four nav
+           links, and those scale with the browser font preference while a px
+           cap does not -- at ~280% text the list measured 461px against the
+           400px cap, with overflow:hidden above, so links were silently cut
+           off with no way to scroll to them (WCAG 1.4.4).
+
+           40rem tracks the root font, so the headroom scales with the
+           content it has to clear. Still a cap rather than `none` because the
+           max-height transition needs a concrete target to animate to. */
+        max-height: 40rem;
         visibility: visible;
         transition: max-height 0.3s ease, visibility 0s 0s; /* Immediate visibility when showing */
     }
@@ -690,7 +729,8 @@ nav[aria-label="breadcrumb"] span[aria-current="page"] {
     }
 
     /* Maintain proper padding for active navigation on mobile */
-    .menu a[aria-current="page"] {
+    .menu a[aria-current="page"],
+    .menu a[aria-current="true"] {
         padding: var(--space-xs);
     }
 }
