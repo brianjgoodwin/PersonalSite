@@ -37,7 +37,18 @@
        article all share this, so the logo keeps the same edge as the
        body text at every width. */
     --page-max: 72em;
-    --page-pad: var(--space-sm);
+    /* Outer margin. Matches --col-gap deliberately: the gap between the two
+       columns must not exceed the gap from a column to the page edge, or the
+       composition reads as bleeding off the edge instead of sitting framed
+       within it. This was --space-sm (24px) against a 40px gutter, which
+       inverted that relationship by 16px across the header, footer and
+       .site-main -- every shared grid on the site.
+
+       Mobile uses --mobile-pad (also 24px) and is unaffected: one column, no
+       gutter, so there is no inner gap to out-measure.
+
+       If one of these two changes, change both. */
+    --page-pad: var(--space-md);
     /* Floor for the gutter; surplus beyond it emerges from the measure cap. */
     --col-gap: var(--space-md);
     --content-max-width: var(--page-max);
@@ -554,7 +565,12 @@ nav[aria-label="breadcrumb"] span[aria-current="page"] {
 /* Mobile: show hamburger, hide menu by default */
 @media (max-width: 47.9375em) {
     .header {
-        display: flex !important;
+        /* No !important needed. The only other rule setting display on
+           .header is .header{display:grid} at line 210, which has identical
+           specificity (0,1,0) and comes earlier, so this wins on source
+           order. .page-grid deliberately sets no display at all for exactly
+           this reason (see its comment above). Checked, not assumed. */
+        display: flex;
         grid-template-columns: none;
         column-gap: 0;
         justify-content: space-between;
