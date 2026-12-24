@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+#
+# Flush Kirby's page cache.
+#
+# WHY THIS EXISTS
+# Security headers are set in a route:after hook in site/plugins/site/.
+# That hook runs before Page::render(), so its headers get captured into each
+# cached page and replayed on a cache hit. After changing the CSP, pages
+# already in the cache keep serving the OLD policy until it is cleared.
+#
+# RUN THIS ON DEPLOY when templates, snippets, the plugin or the config
+# changed. The plugin's own flush hooks only fire on CONTENT changes, so a
+# code deploy otherwise leaves stale renders in place.
+#
+# Usage: bin/flush-cache
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+if [ ! -d site/cache ]; then
+  echo "No site/cache directory; nothing to flush."
+  exit 0
+fi
+
+# Remove only the rendered-page caches. The uuid/ and changes/ caches are
+# cheap to rebuild but removing them needlessly churns the Panel, so leave
+# them alone.
+removed=0
+while IFS= read -r dir; do
+  if [ -d "$dir" ]; then
+    count=$(find "$dir" -type f -name '*.cache' | wc -l | tr -d ' ')
+    rm -rf "$dir"
+    removed=$((removed + count))
+  fi
+done < <(find site/cache -maxdepth 2 -type d -name pages)
+
+echo "Flushed ${removed} cached page(s)."

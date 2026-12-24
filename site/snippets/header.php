@@ -78,9 +78,6 @@
     <script defer src="<?= $galleryJsUrl ?>"></script>
     <?php endif ?>
 
-    <!-- 100% privacy-first analytics -->
-    <script async src="https://scripts.simpleanalyticscdn.com/latest.js"></script>
-
 </head>
 <body data-section="<?= esc($sectionSlug, 'attr') ?>">
     <!-- Skip link - first focusable element for keyboard users -->

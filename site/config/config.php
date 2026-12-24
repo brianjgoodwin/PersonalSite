@@ -24,9 +24,26 @@
 $productionHosts = ['brianjgoodwin.net', 'www.brianjgoodwin.net'];
 $isProduction = in_array($_SERVER['SERVER_NAME'] ?? '', $productionHosts, true);
 
+/**
+ * Is this a local development host?
+ *
+ * A SECOND allowlist, deliberately not just !$isProduction. Debug output
+ * leaks file paths and config values, so it must never be enabled by
+ * default -- an unrecognised hostname has to fail CLOSED for debug, while
+ * $isProduction fails closed only for production-only behaviour.
+ *
+ * Using !$isProduction for debug would fail OPEN: bind the dev server to a
+ * LAN IP, or misconfigure SERVER_NAME after a deploy, and stack traces go
+ * public. Requiring an explicit dev hostname makes an unknown host safe on
+ * both axes -- no debug, and no page cache (merely slower, never leaky).
+ */
+$devHosts = ['localhost', '127.0.0.1', '::1'];
+$isDev = in_array($_SERVER['SERVER_NAME'] ?? '', $devHosts, true);
+
 return [
-    // Debug mode - shows detailed errors
-    'debug' => false,
+    // Debug mode - shows detailed errors.
+    // Dev hosts only, via an explicit allowlist: see $devHosts above.
+    'debug' => $isDev,
 
     // Byline shown on articles. Single-author site, so this is a config
     // value rather than a per-page field. Promote to a site.txt field if
@@ -112,11 +129,15 @@ return [
     // Pages to exclude from sitemap.xml
     'sitemap.ignore' => ['error', 'documentation'],
 
-    // Page Caching - Improves performance by caching rendered pages
-    // Cache invalidation handled by site plugin (flushes on content changes)
+    // Page Caching - Improves performance by caching rendered pages.
+    //
+    // OFF on dev hosts. The cache stores rendered HTML and serves it without
+    // re-running the template, so an edit to a template or snippet has no
+    // visible effect until the cache is flushed -- which reads exactly like
+    // the change was reverted. Not worth the confusion locally.
     'cache' => [
         'pages' => [
-            'active' => true,
+            'active' => !$isDev,
             'ignore' => function ($page) {
                 try {
                     // Never cache panel or authenticated pages
@@ -148,65 +169,27 @@ return [
         ]
     ],
 
-    // HTTP Headers - Smart caching and security
-    'headers' => [
-        'Cache-Control' => function () {
-            // Different cache headers based on authentication
-            if (kirby()->user()) {
-                return 'private, no-cache, no-store, must-revalidate';
-            }
-
-            // Check current route/path for dynamic feeds (routes don't have pages)
-            $path = kirby()->request()->path()->toString();
-
-            // Feed: Short cache (5 minutes)
-            if (in_array($path, ['feed', 'feed.xml'])) {
-                return 'public, max-age=300, s-maxage=600';
-            }
-
-            // Sitemap: Medium cache (1 hour)
-            if ($path === 'sitemap.xml') {
-                return 'public, max-age=3600, s-maxage=7200';
-            }
-
-            // For actual pages, check template
-            $page = kirby()->site()->page();
-            if ($page) {
-                $template = $page->intendedTemplate() ? $page->intendedTemplate()->name() : null;
-
-                // Blog posts: Long cache (24 hours)
-                if ($template === 'post') {
-                    return 'public, max-age=86400, s-maxage=172800, immutable';
-                }
-            }
-
-            // Static pages: Medium-long cache (4 hours)
-            return 'public, max-age=14400, s-maxage=28800';
-        },
-
-        'Vary' => 'Cookie, Accept-Encoding',
-
-        // Security Headers
-        'X-Frame-Options' => 'SAMEORIGIN',
-        'X-Content-Type-Options' => 'nosniff',
-        'X-XSS-Protection' => '1; mode=block',
-        'Referrer-Policy' => 'strict-origin-when-cross-origin',
-
-        // Content Security Policy - Allows YouTube/Vimeo embeds
-        'Content-Security-Policy' => implode('; ', [
-            "default-src 'self'",
-            "script-src 'self' 'unsafe-inline' https://scripts.simpleanalyticscdn.com",
-            "style-src 'self' 'unsafe-inline'",
-            "img-src 'self' data: https:",
-            "font-src 'self' data:",
-            "frame-src https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com",
-            "connect-src 'self'",
-            "object-src 'none'",
-            "base-uri 'self'",
-            "form-action 'self'",
-            "frame-ancestors 'self'",
-        ])
-    ],
+    // HTTP Headers
+    //
+    // NOTE: Kirby has NO 'headers' config option. A large 'headers' => [...]
+    // array used to live here, setting Cache-Control, CSP, X-Frame-Options
+    // and friends. It never did anything: the only place Kirby reads
+    // options['headers'] is Http/Remote.php, which is for OUTGOING requests
+    // Kirby makes, not responses it sends. The site served no security
+    // headers at all while this config read as though it did.
+    //
+    // Security headers (CSP and three static ones) are now set in
+    // site/plugins/site/index.php on the 'route:after' hook.
+    //
+    // Cache-Control is deliberately NOT set anywhere. Kirby handles it
+    // itself, correctly, including private/authenticated responses. An
+    // earlier version of this file specified four cache tiers by template;
+    // it never ran, and when reimplemented as a hook it was the source of
+    // every bug found in review. Not worth the complexity on a site this
+    // size.
+    //
+    // Longer term the security headers belong in the nginx config, which
+    // also covers static assets and error pages that PHP never renders.
 
     // Used by the draft preview route above. Kept after the git-content
     // plugin was removed; it is a general "are we on the real server?"
