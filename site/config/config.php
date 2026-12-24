@@ -112,10 +112,18 @@ return [
         ]
     ],
 
-    // Security
-    // Disable Vue template compiler for better security and performance
+    // Panel
+    //
+    // vue.compiler => false loads Vue's runtime-only build instead of the one
+    // with the template compiler (Panel/Assets.php:349). Smaller download, and
+    // no runtime template compilation. Verified active: /panel/login requests
+    // vue.runtime.esm.min.js.
+    //
+    // A 'vueDevtools' => false key used to sit here too. It was removed: the
+    // string "vueDevtools" appears nowhere in the vendored Kirby tree, so it
+    // was never read by anything. Same failure as the old 'headers' block --
+    // a config key that reads as a security measure and does nothing.
     'panel' => [
-        'vueDevtools' => false,
         'vue.compiler' => false
     ],
 
@@ -138,33 +146,31 @@ return [
     'cache' => [
         'pages' => [
             'active' => !$isDev,
+            // Never serve a cached page to a logged-in user.
+            //
+            // Kirby already avoids caching responses it detects as private
+            // after render (Page.php:949 -> Responder::isPrivate), and it
+            // already skips the cache for non-GET requests, query data and
+            // params (Page.php:554-590). This closure only adds the check
+            // Kirby cannot make early: that a user is logged in right now.
+            // Redundant with Kirby's own guard, kept because it fails closed
+            // and costs one method call.
+            //
+            // Two branches were removed from this closure:
+            //
+            //   - A check for $page->isPanel(). No Kirby model has an
+            //     isPanel() method -- method_exists() returned false, so the
+            //     branch could never run. Panel requests do not route through
+            //     the page cache anyway.
+            //
+            //   - A check for the 'feed' and 'sitemap.xml' templates. Both
+            //     URLs are served by custom routes (see 'routes' above), which
+            //     return a Response directly and never touch the page cache.
+            //     The branch guarded something that was already impossible.
+            //
+            // Verified by inspection at runtime, not assumed.
             'ignore' => function ($page) {
-                try {
-                    // Never cache panel or authenticated pages
-                    if (method_exists($page, 'isPanel') && $page->isPanel()) {
-                        return true;
-                    }
-
-                    if (kirby()->user()) {
-                        return true;
-                    }
-
-                    // CRITICAL: Never cache dynamic feeds/sitemaps
-                    if (method_exists($page, 'intendedTemplate')) {
-                        $intendedTemplate = $page->intendedTemplate();
-                        if ($intendedTemplate && method_exists($intendedTemplate, 'name')) {
-                            $template = $intendedTemplate->name();
-                            if (in_array($template, ['feed', 'sitemap.xml'])) {
-                                return true;
-                            }
-                        }
-                    }
-
-                    return false;
-                } catch (Exception $e) {
-                    // If we can't determine, don't cache to be safe
-                    return true;
-                }
+                return kirby()->user() !== null;
             }
         ]
     ],
