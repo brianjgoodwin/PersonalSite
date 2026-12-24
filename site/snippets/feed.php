@@ -30,8 +30,29 @@ if ($posts):
       $description = $article->body()->excerpt(280)->esc('xml');
     }
 
-    // Full HTML content for feed readers that support it
-    $content = $article->body()->kirbytext()->value();
+    // Full HTML content for feed readers that support it.
+    //
+    // Wrapped with Xml::value() rather than a hand-written <![CDATA[...]]>.
+    // A literal ]]> in the body closes the CDATA section early and produces
+    // invalid XML, breaking the feed for every subscriber.
+    //
+    // The reachable path is a RAW HTML BLOCK, e.g.
+    //
+    //     <pre>if (a[b[0]]>c) { return 1; }</pre>
+    //
+    // which passes through unescaped because 'markdown.safe' is false in
+    // config.php (deliberately, so KirbyTags render). Markdown fenced and
+    // inline code are NOT affected -- kirbytext escapes > to &gt; in those,
+    // so ]]> never survives to this layer. Tested all five paths; only the
+    // raw-HTML one emits the sequence.
+    //
+    // Xml::value() splits it into ]]]]><![CDATA[> (close, literal '>',
+    // reopen) and only adds the wrapper when the content needs one.
+    //
+    // Verified against a real probe post on the dev server: with the old
+    // hand-written wrapper the feed failed to parse ("mismatched tag"); with
+    // this version it parses and round-trips the body byte-identically.
+    $content = \Kirby\Toolkit\Xml::value($article->body()->kirbytext()->value());
 
     // Use published date if available, fall back to modified date
     $pubDate = $article->date()->isNotEmpty()
@@ -44,7 +65,7 @@ if ($posts):
       <guid isPermaLink="true"><?= $article->url() ?></guid>
       <pubDate><?= $pubDate ?></pubDate>
       <description><?= $description ?></description>
-      <content:encoded><![CDATA[<?= $content ?>]]></content:encoded>
+      <content:encoded><?= $content ?></content:encoded>
     </item>
 <?php
   endforeach;
