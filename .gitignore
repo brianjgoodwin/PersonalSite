@@ -4,10 +4,26 @@
 Icon
 .DS_Store
 
-# Test files
+# Local CSS sandbox
 # ------------
+#
+# Frozen copies of rendered pages for trying CSS changes without running
+# Kirby. Local-only by design: the HTML is build output, and the CSS in
+# there is a scratch copy that will diverge from the real one.
+#
+# This replaces a bare `index.html` rule that lived here under "Test
+# files". That pattern matched index.html at ANY depth. It never did
+# visible harm, because .gitignore does not apply to already-tracked
+# files and the four empty directory-listing blockers (media/,
+# site/snippets/, site/sessions/, site/accounts/) were all tracked
+# already. The hazard was latent: any of them would have been silently
+# un-addable if ever removed and restored. Anchoring removes it.
+/sandbox/
 
-index.html
+# Standalone prototype page at the repo root (the type-scale tool).
+# Anchored with a leading slash so it only matches here, not every
+# index.html in the tree.
+/index.html
 
 # Temporary files
 # ---------------
@@ -55,11 +71,14 @@ index.html
 /site/config/.license
 
 # NOTE: config.php is listed here but IS tracked — git keeps tracking
-# files already in the index, ignore rule or not. The practical effect is
-# that edits to it do not show up in `git status`, so they are easy to
-# miss. Use `git status site/config/config.php` or `git diff HEAD --
-# site/config/config.php` after changing it. It contains no secrets (the
-# Kirby license key lives in .license, which is genuinely untracked).
+# files already in the index, ignore rule or not, so this rule currently
+# does nothing. (An earlier version of this comment claimed edits to it
+# would not show up in `git status`. They do; ignore rules never affect
+# how tracked files are reported. Verified, not assumed.)
+#
+# The rule only matters if the file is ever untracked, at which point it
+# would become invisible. It contains no secrets — the Kirby license key
+# lives in .license, which is genuinely untracked.
 /site/config/config.php
 
 # Composer dependencies
