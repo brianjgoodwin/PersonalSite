@@ -15,6 +15,47 @@ fields:
     help: How this page appears in breadcrumbs (defaults to "Home")
 
   body:
-    label: Intro Text
+    label: Introduction
     type: textarea
-    help: The welcome text that appears in the left column on desktop
+    help: The opening text. Supports Markdown.
+
+  asideMode:
+    label: Right Column
+    type: select
+    options:
+      none: None (leave empty)
+      image: Image
+      color: Colour block
+    default: none
+    help: What sits beside the introduction
+    width: 1/2
+
+  asideImage:
+    label: Image
+    type: files
+    max: 1
+    when:
+      asideMode: image
+    help: Shown beside the introduction
+    width: 1/2
+
+  cardButtons:
+    label: Card Buttons
+    type: structure
+    help: Links shown in the left column below the introduction
+    fields:
+      title:
+        label: Title
+        type: text
+        required: true
+        width: 1/2
+      link:
+        label: Link
+        type: text
+        required: true
+        help: A page URI like "posts", or a full URL
+        width: 1/2
+      description:
+        label: Description
+        type: text
+        help: Optional one-line description

@@ -1588,3 +1588,190 @@ code {
     padding: 0.1em 0.3em;
     overflow-wrap: break-word;
 }
+
+/* ============================================
+   HOME LAYOUT
+   Two containers with mirrored asymmetric tracks. Deliberately NOT
+   .page-grid-wide: those 1fr 1fr tracks are shared by the header, footer,
+   .site-main and the art showcase, and were consolidated precisely to stop
+   them drifting apart. /home wants 2fr 1fr and then 1fr 2fr, so it gets its
+   own classes rather than a variable that could leak into the shared grid.
+   ============================================ */
+
+.home-container {
+    max-width: var(--content-max-width);
+    width: 100%;
+    margin-inline: auto;
+    padding-inline: var(--page-pad);
+    /* Mobile default: one column, DOM order is reading order. */
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-md);
+}
+
+.home-container + .home-container {
+    margin-block-start: var(--space-lg);
+}
+
+/* Last container needs room before the footer colour field. */
+.home-container:last-of-type {
+    padding-bottom: var(--space-lg);
+}
+
+@media (min-width: 48em) {
+    .home-grid-a,
+    .home-grid-b {
+        display: grid;
+        column-gap: var(--col-gap);
+        align-items: start;
+    }
+
+    /* Container A — intro left (2/3), aside right (1/3) */
+    .home-grid-a {
+        grid-template-columns: 2fr 1fr;
+    }
+
+    .home-title {
+        grid-column: 1 / -1;
+    }
+
+    .home-intro  { grid-column: 1; min-width: 0; }
+    .home-aside  { grid-column: 2; min-width: 0; }
+
+    /* Container B — cards left (1/3), recent posts right (2/3) */
+    .home-grid-b {
+        grid-template-columns: 1fr 2fr;
+    }
+
+    .home-cards  { grid-column: 1; min-width: 0; }
+    .home-recent { grid-column: 2; min-width: 0; }
+}
+
+/* ---- Title ----
+   Display-sized, spanning, capped by its own measure — same treatment and
+   same reasoning as .article-title. */
+.home-title {
+    font-family: var(--ff-display);
+    font-size: var(--font-xl);
+    line-height: 1.05;
+    letter-spacing: -0.025em;
+    max-width: var(--title-measure);
+}
+
+@media (max-width: 47.9375em) {
+    .home-title {
+        font-size: calc(var(--font-xl) * 0.65);
+    }
+}
+
+/* ---- Introduction ----
+   Capped at the measure and aligned to the track's left edge, so the intro
+   shares a left spine with the title above it.
+
+   Deliberately NOT centred like .article-body. That template can centre its
+   ribbon because a 14em metadata column sits to its left, so the offset reads
+   as a gutter. Here there is nothing to the left, so centring just orphans
+   the prose from the page's left edge. */
+.home-intro > :is(p, h2, h3, h4, h5, h6, ul, ol, blockquote) {
+    max-width: var(--measure);
+}
+
+.home-intro > :is(figure, pre, table) {
+    max-width: none;
+}
+
+/* ---- Aside ----
+   Decorative by definition, so it is aria-hidden in the template and never
+   announced. Square, to match the fixed-size art decision. */
+.home-aside {
+    aspect-ratio: 1;
+}
+
+.home-aside--color {
+    background-color: var(--color-section, var(--color-home));
+}
+
+.home-aside--image img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+@media (max-width: 47.9375em) {
+    /* Don't let a square aside eat a whole phone screen. */
+    .home-aside {
+        aspect-ratio: auto;
+        height: var(--art-min-height);
+    }
+}
+
+/* ---- Recent posts ---- */
+.home-recent-heading {
+    font-family: var(--ff-display);
+    font-size: var(--font-lg);
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    margin-block-end: var(--space-sm);
+}
+
+/* ---- The river ----
+   Full posts in sequence, not cards. Only the title links out. The rule
+   between posts is the separator a card's border used to be: posts in a
+   river are one continuous reading surface, and boxing each one makes the
+   page a dashboard again. */
+.home-post + .home-post {
+    margin-block-start: var(--space-lg);
+    padding-block-start: var(--space-lg);
+    border-top: 1px solid #e4e2dd;
+}
+
+.home-post-title {
+    font-family: var(--ff-display);
+    font-size: var(--font-lg);
+    font-weight: bold;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    margin: 0;
+}
+
+/* The title is the link, in the Daring Fireball manner: underlined so it
+   reads as one without needing a card around it. */
+.home-post-title a {
+    color: #000;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.12em;
+}
+
+.home-post-title a:hover {
+    text-decoration-thickness: 2px;
+}
+
+.home-post-date {
+    display: block;
+    font-size: var(--font-sm);
+    color: #666;
+    margin-block-start: var(--space-3xs);
+}
+
+/* Prose at the measure. The 2fr track is ~690px at --page-max, so the body
+   sits as a ribbon with room either side, matching the article essay
+   layout rather than filling the track. */
+.home-post-body > :is(p, h2, h3, h4, h5, h6, ul, ol, blockquote) {
+    max-width: var(--measure);
+}
+
+.home-post-body > :is(figure, pre, table) {
+    max-width: none;
+}
+
+.home-post-body > figure img {
+    width: 100%;
+    height: auto;
+    display: block;
+}
+
+.home-recent-empty {
+    color: #666;
+}
